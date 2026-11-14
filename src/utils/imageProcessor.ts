@@ -22,8 +22,9 @@ export async function processImageForVault(
 ): Promise<ProcessedImage> {
   const safeFilename = originalFilename ? originalFilename.replace(/^.*[\\\/]/, '') : 'photo';
   const baseName = safeFilename.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_') || 'photo';
-  const webpFileName = `${baseName}.webp`;
-  const thumbFileName = `${baseName}_thumb.webp`;
+  const uniqueSuffix = `${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const webpFileName = `${baseName}_${uniqueSuffix}.webp`;
+  const thumbFileName = `${baseName}_${uniqueSuffix}_thumb.webp`;
 
   try {
     // 1. Convert to high-quality WebP, 85% quality, strip EXIF metadata

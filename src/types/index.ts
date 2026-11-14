@@ -176,6 +176,7 @@ export interface CustomerResponseDTO {
   expectedDelivery: string | null;
   frames: CustomerFrameDTO[];
   voiceNotes?: OrderVoiceNote[];
+  voice_notes?: OrderVoiceNote[];
   is_deleted?: boolean;
   deleted_at?: string | null;
   createdAt?: string;

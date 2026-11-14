@@ -375,10 +375,11 @@ function mapDbCustomerToDTO(
     return `${mb} MB`;
   });
 
-  // If customer has no photos in customer_photos, but frames have photos, fallback to frame photos
-  if (photoUrls.length === 0 && parsedFrames.length > 0) {
-    for (const f of parsedFrames) {
-      if (f.photoUrl) {
+  // Ensure any photos attached to frames are also included in photoUrls if missing
+  for (const f of parsedFrames) {
+    if (f.photoUrl) {
+      const normalizedFUrl = normalizePhotoUrl(f.photoUrl);
+      if (!photoUrls.some((u: string) => normalizePhotoUrl(u) === normalizedFUrl)) {
         photoUrls.push(f.photoUrl);
         photoNames.push(f.photoName || 'frame_photo.webp');
         photoSizeLabels.push('High-Res Photo');
@@ -428,6 +429,7 @@ function mapDbCustomerToDTO(
     expectedDelivery: c.expected_delivery ? new Date(c.expected_delivery).toISOString() : null,
     frames: parsedFrames,
     voiceNotes,
+    voice_notes: voiceNotes,
     is_deleted: Boolean(c.is_deleted),
     deleted_at: c.deleted_at || null,
     createdAt: c.created_at || new Date().toISOString(),
@@ -1623,8 +1625,40 @@ export const db = {
             logger.error('Error updating customer row in Supabase:', updateErr);
           }
 
+          // 2a. Synchronize customer_photos in Supabase when photoUrls list is provided
+          if (Array.isArray(updates.photoUrls)) {
+            const retainedUrls = new Set(
+              updates.photoUrls.map((u: string) => normalizePhotoUrl(u)).filter(Boolean)
+            );
+
+            // Fetch existing photos for this customer from Supabase
+            const { data: dbExistingPhotos, error: fetchPhotoErr } = await sb
+              .from('customer_photos')
+              .select('id, file_url, file_name')
+              .or(`customer_id.eq.${id},customer_id.ilike.${id}`);
+
+            if (!fetchPhotoErr && dbExistingPhotos && dbExistingPhotos.length > 0) {
+              const toDelete = dbExistingPhotos.filter(
+                (p: any) => !retainedUrls.has(normalizePhotoUrl(p.file_url))
+              );
+              if (toDelete.length > 0) {
+                const idsToDelete = toDelete.map((p: any) => p.id);
+                const { error: delErr } = await sb
+                  .from('customer_photos')
+                  .delete()
+                  .in('id', idsToDelete);
+                if (delErr) {
+                  logger.error('Error deleting replaced/removed customer photos from Supabase:', delErr);
+                }
+              }
+            }
+          }
+
+          // 2b. Insert newly uploaded photos into customer_photos
           if (newPhotos && newPhotos.length > 0) {
-            const currentPhotoCount = current.photoCount || 0;
+            const currentPhotoCount = Array.isArray(updates.photoUrls)
+              ? updates.photoUrls.length
+              : (current.photoCount || 0);
             const photoInserts = newPhotos.map((p, pIdx) => ({
               customer_id: id,
               file_name: p.name,
@@ -1681,9 +1715,32 @@ export const db = {
       }
 
       // 3. Keep in-memory store synchronized
-      let photoNames = [...current.photoNames];
-      let photoUrls = [...current.photoUrls];
-      let photoSizeLabels = [...current.photoSizeLabels];
+      let photoNames: string[] = [];
+      let photoUrls: string[] = [];
+      let photoSizeLabels: string[] = [];
+
+      if (Array.isArray(updates.photoUrls)) {
+        const retainedUrls = new Set(
+          updates.photoUrls.map((u: string) => normalizePhotoUrl(u)).filter(Boolean)
+        );
+        for (let i = 0; i < current.photoUrls.length; i++) {
+          const u = current.photoUrls[i];
+          if (retainedUrls.has(normalizePhotoUrl(u))) {
+            photoUrls.push(u);
+            photoNames.push(current.photoNames[i] || 'photo.webp');
+            photoSizeLabels.push(current.photoSizeLabels[i] || 'High-Res Photo');
+          }
+        }
+        store.customerPhotos = store.customerPhotos.filter(
+          (p) =>
+            p.customer_id.toLowerCase() !== id.toLowerCase() ||
+            retainedUrls.has(normalizePhotoUrl(p.file_url))
+        );
+      } else {
+        photoNames = [...current.photoNames];
+        photoUrls = [...current.photoUrls];
+        photoSizeLabels = [...current.photoSizeLabels];
+      }
 
       if (newPhotos && newPhotos.length > 0) {
         newPhotos.forEach((p, pIdx) => {
@@ -1706,6 +1763,8 @@ export const db = {
         });
       }
 
+      const updatedVoiceNotes = updates.voiceNotes ?? updates.voice_notes ?? current.voiceNotes ?? [];
+
       const updatedDTO: CustomerResponseDTO = {
         ...current,
         ...updates,
@@ -1716,7 +1775,8 @@ export const db = {
         advance,
         balance,
         paymentStatus,
-        voiceNotes: updates.voiceNotes ?? updates.voice_notes ?? current.voiceNotes ?? [],
+        voiceNotes: updatedVoiceNotes,
+        voice_notes: updatedVoiceNotes,
         status: updates.status || current.status,
         photoCount: photoNames.length,
         photoNames,
