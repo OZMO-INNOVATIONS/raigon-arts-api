@@ -24,6 +24,20 @@ export class WhatsAppService {
         ? `*Balance Due:* ₹${customer.balance.toFixed(2)}`
         : `*Payment Status:* FULLY PAID ✅`;
 
+    const customerNotes = (customer.frames || [])
+      .map((f: any) => (f.customerNote || f.customer_note || '').trim())
+      .filter(Boolean)
+      .join(', ') || ((customer.customerNote || (customer as any).customer_note || '').trim());
+    const specialRequests = (customer.frames || [])
+      .map((f: any) => (f.notes || '').trim())
+      .filter(Boolean)
+      .join(', ') || ((customer.notes || '').trim());
+
+    const noteLines = [
+      customerNotes ? `📝 *Customer Note:* ${customerNotes}` : '',
+      specialRequests ? `✨ *Special Request:* ${specialRequests}` : '',
+    ].filter(Boolean).join('\n');
+
     const messageText =
       `🖼️ *${workshop.business_name.toUpperCase()} - ORDER CONFIRMED*\n\n` +
       `Dear ${customer.name},\n` +
@@ -32,6 +46,7 @@ export class WhatsAppService {
       `📐 *Frame Size:* ${customer.frameSize}\n` +
       `🎨 *Frame Style:* ${customer.frameType}\n` +
       `📦 *Quantity:* ${customer.qty}\n` +
+      (noteLines ? `${noteLines}\n` : '') +
       `💰 *Total Amount:* ₹${customer.total.toFixed(2)}\n` +
       `💵 *Advance Paid:* ₹${customer.advance.toFixed(2)}\n` +
       `${balanceText}\n` +

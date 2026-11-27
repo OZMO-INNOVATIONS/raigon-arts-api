@@ -364,6 +364,8 @@ function mapDbCustomerToDTO(
     orientation: f.orientation || '',
     qty: f.qty || 1,
     notes: f.notes || '',
+    customerNote: f.customer_note || f.customerNote || '',
+    customer_note: f.customer_note || f.customerNote || '',
     photoName: f.photo_name || undefined,
     photoUrl: normalizePhotoUrl(f.photo_url) || undefined,
   }));
@@ -413,6 +415,9 @@ function mapDbCustomerToDTO(
     altPhone: c.alt_phone || '',
     address: c.address || '',
     pincode: c.pincode || '',
+    notes: c.notes || (parsedFrames[0]?.notes || ''),
+    customerNote: c.customer_note || c.customerNote || (parsedFrames[0]?.customerNote || ''),
+    customer_note: c.customer_note || c.customerNote || (parsedFrames[0]?.customerNote || ''),
     photoCount,
     photoNames,
     photoUrls,
@@ -1446,6 +1451,8 @@ export const db = {
           const safeCreatedBy = isUuid(customerData.createdBy) ? customerData.createdBy : null;
 
           let targetId = id;
+          const customerNoteVal = customerData.customerNote || customerData.customer_note || (frames && frames[0] ? (frames[0].customerNote || frames[0].customer_note || '') : '');
+          const notesVal = customerData.notes || (frames && frames[0] ? (frames[0].notes || '') : '');
           const insertPayload: any = {
             id: targetId,
             name: newCustomer.name || 'Customer',
@@ -1464,6 +1471,8 @@ export const db = {
             order_date: newCustomer.orderDate ? newCustomer.orderDate.slice(0, 10) : new Date().toISOString().slice(0, 10),
             expected_delivery: newCustomer.expectedDelivery ? newCustomer.expectedDelivery.slice(0, 10) : null,
             voice_notes: newCustomer.voiceNotes || [],
+            customer_note: customerNoteVal,
+            notes: notesVal,
             created_by: safeCreatedBy,
           };
 
@@ -1497,7 +1506,7 @@ export const db = {
             }
 
             if (frames.length > 0) {
-              const frameInserts = frames.map((f) => ({
+              const frameInserts = frames.map((f: any) => ({
                 customer_id: targetId,
                 size: f.size,
                 unit: f.unit || 'Inch',
@@ -1509,6 +1518,7 @@ export const db = {
                 orientation: f.orientation || '',
                 qty: f.qty || 1,
                 notes: f.notes || '',
+                customer_note: f.customerNote || f.customer_note || '',
                 photo_name: f.photoName || null,
                 photo_url: f.photoUrl || null,
               }));
@@ -1615,6 +1625,16 @@ export const db = {
             const vNotes = updates.voiceNotes ?? updates.voice_notes;
             dbUpdates.voice_notes = Array.isArray(vNotes) ? vNotes : [];
           }
+          if (updates.customerNote !== undefined || updates.customer_note !== undefined) {
+            dbUpdates.customer_note = updates.customerNote ?? updates.customer_note ?? '';
+          } else if (newFrames && newFrames.length > 0 && (newFrames[0].customerNote || newFrames[0].customer_note)) {
+            dbUpdates.customer_note = newFrames[0].customerNote || newFrames[0].customer_note || '';
+          }
+          if (updates.notes !== undefined) {
+            dbUpdates.notes = updates.notes;
+          } else if (newFrames && newFrames.length > 0 && newFrames[0].notes) {
+            dbUpdates.notes = newFrames[0].notes;
+          }
 
           const { error: updateErr } = await sb
             .from('customers')
@@ -1674,7 +1694,7 @@ export const db = {
 
           if (newFrames && Array.isArray(newFrames) && newFrames.length > 0) {
             await sb.from('customer_frames').delete().or(`customer_id.eq.${id},customer_id.ilike.${id}`);
-            const frameInserts = newFrames.map((f) => ({
+            const frameInserts = newFrames.map((f: any) => ({
               customer_id: id,
               size: f.size,
               unit: f.unit || 'Inch',
@@ -1686,6 +1706,7 @@ export const db = {
               orientation: f.orientation || '',
               qty: f.qty || 1,
               notes: f.notes || '',
+              customer_note: f.customerNote || f.customer_note || '',
               photo_name: f.photoName || null,
               photo_url: f.photoUrl || null,
             }));

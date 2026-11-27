@@ -120,6 +120,7 @@ export interface CustomerFrameRow {
   orientation: string;
   qty: number;
   notes: string;
+  customer_note?: string;
   photo_name?: string | null;
   photo_url?: string | null;
   created_at: string;
@@ -146,6 +147,8 @@ export interface CustomerFrameDTO {
   orientation?: string;
   qty?: number;
   notes?: string;
+  customerNote?: string;
+  customer_note?: string;
   photoName?: string;
   photoUrl?: string;
 }
@@ -160,6 +163,9 @@ export interface CustomerResponseDTO {
   pincode: string;
   region?: string;
   priority?: string;
+  notes?: string;
+  customerNote?: string;
+  customer_note?: string;
   photoCount: number;
   photoNames: string[];
   photoUrls: string[];
