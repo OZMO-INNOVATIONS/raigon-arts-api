@@ -119,6 +119,8 @@ export interface CustomerFrameRow {
   finish: string;
   orientation: string;
   qty: number;
+  unit_price?: number;
+  subtotal?: number;
   notes: string;
   customer_note?: string;
   photo_name?: string | null;
@@ -146,11 +148,24 @@ export interface CustomerFrameDTO {
   finish?: string;
   orientation?: string;
   qty?: number;
+  unitPrice?: number;
+  unit_price?: number;
+  price?: number;
+  subtotal?: number;
   notes?: string;
   customerNote?: string;
   customer_note?: string;
   photoName?: string;
   photoUrl?: string;
+}
+
+export interface QuotationDocumentDTO {
+  id: string;
+  name: string;
+  url: string;
+  sizeBytes?: number;
+  mimeType?: string;
+  createdAt?: string;
 }
 
 export interface CustomerResponseDTO {
@@ -176,6 +191,10 @@ export interface CustomerResponseDTO {
   total: number;
   advance: number;
   balance: number;
+  isTotalManuallyAdjusted?: boolean;
+  is_total_manually_adjusted?: boolean;
+  quotationDocuments?: QuotationDocumentDTO[];
+  quotation_documents?: QuotationDocumentDTO[];
   paymentStatus: PaymentStatus;
   status: OrderStatus;
   orderDate: string;

@@ -363,6 +363,10 @@ function mapDbCustomerToDTO(
     finish: f.finish || '',
     orientation: f.orientation || '',
     qty: f.qty || 1,
+    unitPrice: Number(f.unit_price ?? f.unitPrice ?? f.price) || 0,
+    unit_price: Number(f.unit_price ?? f.unitPrice ?? f.price) || 0,
+    price: Number(f.unit_price ?? f.unitPrice ?? f.price) || 0,
+    subtotal: Number(f.subtotal) || ((Number(f.unit_price ?? f.unitPrice ?? f.price) || 0) * (f.qty || 1)),
     notes: f.notes || '',
     customerNote: f.customer_note || f.customerNote || '',
     customer_note: f.customer_note || f.customerNote || '',
@@ -428,6 +432,10 @@ function mapDbCustomerToDTO(
     total,
     advance,
     balance,
+    isTotalManuallyAdjusted: Boolean(c.is_total_manually_adjusted ?? c.isTotalManuallyAdjusted),
+    is_total_manually_adjusted: Boolean(c.is_total_manually_adjusted ?? c.isTotalManuallyAdjusted),
+    quotationDocuments: c.quotation_documents || c.quotationDocuments || [],
+    quotation_documents: c.quotation_documents || c.quotationDocuments || [],
     paymentStatus: c.payment_status || 'Unpaid',
     status: c.status || 'pending',
     orderDate: c.order_date ? new Date(c.order_date).toISOString() : new Date().toISOString(),
@@ -1466,6 +1474,8 @@ export const db = {
             qty: newCustomer.qty || 1,
             total: newCustomer.total || 0,
             advance: newCustomer.advance || 0,
+            is_total_manually_adjusted: Boolean(newCustomer.isTotalManuallyAdjusted ?? newCustomer.is_total_manually_adjusted),
+            quotation_documents: newCustomer.quotationDocuments ?? newCustomer.quotation_documents ?? [],
             payment_status: newCustomer.paymentStatus || 'Unpaid',
             status: newCustomer.status || 'pending',
             order_date: newCustomer.orderDate ? newCustomer.orderDate.slice(0, 10) : new Date().toISOString().slice(0, 10),
@@ -1517,6 +1527,8 @@ export const db = {
                 finish: f.finish || '',
                 orientation: f.orientation || '',
                 qty: f.qty || 1,
+                unit_price: Number(f.unitPrice ?? f.unit_price ?? f.price) || 0,
+                subtotal: Number(f.subtotal) || ((Number(f.unitPrice ?? f.unit_price ?? f.price) || 0) * (f.qty || 1)),
                 notes: f.notes || '',
                 customer_note: f.customerNote || f.customer_note || '',
                 photo_name: f.photoName || null,
@@ -1612,6 +1624,12 @@ export const db = {
           if (updates.pincode !== undefined) dbUpdates.pincode = updates.pincode;
           if (updates.total !== undefined) dbUpdates.total = Number(updates.total);
           if (updates.advance !== undefined) dbUpdates.advance = Number(updates.advance);
+          if (updates.isTotalManuallyAdjusted !== undefined || updates.is_total_manually_adjusted !== undefined) {
+            dbUpdates.is_total_manually_adjusted = Boolean(updates.isTotalManuallyAdjusted ?? updates.is_total_manually_adjusted);
+          }
+          if (updates.quotationDocuments !== undefined || updates.quotation_documents !== undefined) {
+            dbUpdates.quotation_documents = updates.quotationDocuments ?? updates.quotation_documents ?? [];
+          }
           if (paymentStatus !== undefined) dbUpdates.payment_status = paymentStatus;
           if (updates.status !== undefined) dbUpdates.status = updates.status;
           dbUpdates.frame_size_summary = frameSizeSummary;
@@ -1705,6 +1723,8 @@ export const db = {
               finish: f.finish || '',
               orientation: f.orientation || '',
               qty: f.qty || 1,
+              unit_price: Number(f.unitPrice ?? f.unit_price ?? f.price) || 0,
+              subtotal: Number(f.subtotal) || ((Number(f.unitPrice ?? f.unit_price ?? f.price) || 0) * (f.qty || 1)),
               notes: f.notes || '',
               customer_note: f.customerNote || f.customer_note || '',
               photo_name: f.photoName || null,

@@ -24,29 +24,58 @@ export class WhatsAppService {
         ? `*Balance Due:* ₹${customer.balance.toFixed(2)}`
         : `*Payment Status:* FULLY PAID ✅`;
 
-    const customerNotes = (customer.frames || [])
-      .map((f: any) => (f.customerNote || f.customer_note || '').trim())
-      .filter(Boolean)
-      .join(', ') || ((customer.customerNote || (customer as any).customer_note || '').trim());
-    const specialRequests = (customer.frames || [])
-      .map((f: any) => (f.notes || '').trim())
-      .filter(Boolean)
-      .join(', ') || ((customer.notes || '').trim());
+    let itemsBlock = '';
+    if (customer.frames && customer.frames.length > 0) {
+      itemsBlock =
+        '*Items Ordered:*\n' +
+        customer.frames
+          .map((f: any, i: number) => {
+            const size = f.size || f.size_label || customer.frameSize || 'Custom Size';
+            const qty = f.qty || 1;
+            const rate = f.unitPrice || f.unit_price || 0;
+            const subtotal = f.subtotal || rate * qty || 0;
+            const note = (f.customerNote || f.customer_note || '').trim();
+            const special = (f.notes || '').trim();
 
-    const noteLines = [
-      customerNotes ? `📝 *Customer Note:* ${customerNotes}` : '',
-      specialRequests ? `✨ *Special Request:* ${specialRequests}` : '',
-    ].filter(Boolean).join('\n');
+            const lines = [
+              `${i + 1}. ${size}${qty > 1 || customer.frames.length > 1 ? ` (Qty: ${qty})` : ''}`,
+            ];
+            if (rate > 0) {
+              lines.push(
+                qty > 1
+                  ? `   • Rate: ₹${rate.toFixed(2)} each (Subtotal: ₹${subtotal.toFixed(2)})`
+                  : `   • Price: ₹${rate.toFixed(2)}`
+              );
+            }
+            if (note) lines.push(`   • Note: ${note}`);
+            if (special) lines.push(`   • Special Request: ${special}`);
+            return lines.join('\n');
+          })
+          .join('\n\n') +
+        `\n\n*Total Quantity:* ${customer.qty} Pieces`;
+    } else {
+      const customerNote = (customer.customerNote || (customer as any).customer_note || '').trim();
+      const specialReq = (customer.notes || '').trim();
+      const extraNotes = [
+        customerNote ? `• *Customer Note:* ${customerNote}` : '',
+        specialReq ? `• *Special Request:* ${specialReq}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      itemsBlock =
+        `📐 *Frame Size:* ${customer.frameSize}\n` +
+        `🎨 *Frame Style:* ${customer.frameType}\n` +
+        `📦 *Quantity:* ${customer.qty}` +
+        (extraNotes ? `\n${extraNotes}` : '');
+    }
 
     const messageText =
       `🖼️ *${workshop.business_name.toUpperCase()} - ORDER CONFIRMED*\n\n` +
       `Dear ${customer.name},\n` +
       `Thank you for choosing ${workshop.business_name}! Your framing order has been booked.\n\n` +
-      `📋 *Order ID:* ${customer.id}\n` +
-      `📐 *Frame Size:* ${customer.frameSize}\n` +
-      `🎨 *Frame Style:* ${customer.frameType}\n` +
-      `📦 *Quantity:* ${customer.qty}\n` +
-      (noteLines ? `${noteLines}\n` : '') +
+      `📋 *Order ID:* ${customer.id}\n\n` +
+      `${itemsBlock}\n\n` +
       `💰 *Total Amount:* ₹${customer.total.toFixed(2)}\n` +
       `💵 *Advance Paid:* ₹${customer.advance.toFixed(2)}\n` +
       `${balanceText}\n` +
